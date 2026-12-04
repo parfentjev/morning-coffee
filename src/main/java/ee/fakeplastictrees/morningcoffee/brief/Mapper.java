@@ -6,6 +6,6 @@ class Mapper {
   /// @param brief brief to expose through the service
   /// @return the corresponding brief DTO
   static BriefDto briefToBriefDto(Brief brief) {
-    return new BriefDto(brief.publishedAt(), brief.body());
+    return new BriefDto(brief.publishedAt(), brief.body(), brief.lastEntryfId());
   }
 }

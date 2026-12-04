@@ -38,7 +38,9 @@ delete
 create table public.briefs
 (
     published_at timestamptz not null,
-    body text not null
+    body text not null,
+    last_entry_id uuid not null,
+    constraint briefs_last_entry_id_fkey foreign key (last_entry_id) references public.entries (id)
 );
 
 create index briefs_published_at_idx on public.briefs using btree (published_at desc);

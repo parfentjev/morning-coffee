@@ -122,7 +122,7 @@ final class PostgresFeedRepository {
         """
         select
         f.name as "feed_name",
-        e.title as "entry_title", e.link as "entry_link", e.published_at as "entry_published_at"
+        e.id as "entry_id", e.title as "entry_title", e.link as "entry_link", e.published_at as "entry_published_at"
         from entries e
         join feeds f on f.id = e.feed_id
         where f.enabled = true
@@ -133,12 +133,13 @@ final class PostgresFeedRepository {
       statement.setInt(1, n);
       try (var result = statement.executeQuery()) {
         while (result.next()) {
+          var id = result.getObject("entry_id", UUID.class);
           var feedName = result.getString("feed_name");
           var title = result.getString("entry_title");
           var link = result.getString("entry_link");
           var publishedAt = result.getObject("entry_published_at", OffsetDateTime.class);
 
-          var entry = new FeedEntryDto(feedName, title, link, publishedAt);
+          var entry = new FeedEntryDto(id, feedName, title, link, publishedAt);
           entries.add(entry);
         }
       }

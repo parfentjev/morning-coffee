@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 class PostgresBriefRepository implements BriefRepository {
   private final ConnectionPool pool;
@@ -21,13 +22,14 @@ class PostgresBriefRepository implements BriefRepository {
   public void save(Brief brief) throws RepositoryException {
     var sql =
         """
-        insert into briefs(published_at, body) values(?, ?);
+        insert into briefs(published_at, body, last_entry_id) values(?, ?, ?);
         """;
 
     try (var conn = pool.getConnection();
         var statement = conn.prepareStatement(sql)) {
       statement.setObject(1, brief.publishedAt());
       statement.setString(2, brief.body());
+      statement.setObject(3, brief.lastEntryfId());
       statement.execute();
     } catch (SQLException e) {
       throw new RepositoryException("failed to save a brief", e);
@@ -42,7 +44,8 @@ class PostgresBriefRepository implements BriefRepository {
         """
         select
             published_at,
-            body
+            body,
+            last_entry_id
         from
             briefs
         order by
@@ -58,8 +61,9 @@ class PostgresBriefRepository implements BriefRepository {
         while (result.next()) {
           var publishedAt = result.getObject("published_at", OffsetDateTime.class);
           var body = result.getString("body");
+          var lastEntryId = result.getObject("last_entry_id", UUID.class);
 
-          var brief = new Brief(publishedAt, body);
+          var brief = new Brief(publishedAt, body, lastEntryId);
           briefs.add(brief);
         }
       }

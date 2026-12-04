@@ -12,6 +12,7 @@ import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -35,7 +36,7 @@ class AnthropicBriefService implements BriefService {
   }
 
   @Override
-  public void generate(String feedEntries) throws BriefServiceException {
+  public void generate(String feedEntries, UUID lastEntryId) throws BriefServiceException {
     var prompt =
         "<instruction>%s</instruction><feedEntries>%s</feedEntries>"
             .formatted(config.basePrompt(), feedEntries);
@@ -64,7 +65,7 @@ class AnthropicBriefService implements BriefService {
     }
 
     try {
-      var brief = new Brief(OffsetDateTime.now(), body);
+      var brief = new Brief(OffsetDateTime.now(), body, lastEntryId);
       repository.save(brief);
     } catch (RepositoryException e) {
       throw new BriefServiceException("failed to save brief", e);
