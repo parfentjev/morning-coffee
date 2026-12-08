@@ -1,5 +1,6 @@
 package ee.fakeplastictrees.morningcoffee.feed;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import ee.fakeplastictrees.morningcoffee.common.ConnectionPool;
 import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import java.sql.SQLException;
@@ -155,10 +156,13 @@ final class PostgresFeedRepository {
   ///
   /// @param checkpoint exclusive entry ID after which to resume, or empty to select all eligible
   ///   entries
+  @SuppressFBWarnings(
+      value = "VA_FORMAT_STRING_USES_NEWLINE",
+      justification = "PostgreSQL treats line breaks in this query as whitespace on all platforms.")
   List<FeedEntryWithContentDto> getBriefEntries(Optional<UUID> checkpoint)
       throws RepositoryException {
     var entries = new ArrayList<FeedEntryWithContentDto>();
-    var afterCheckpoint = checkpoint.isPresent() ? "and e.id > ? " : "";
+    var afterCheckpoint = checkpoint.isPresent() ? "and e.id > ?" : "";
 
     var sql =
         """
@@ -167,10 +171,10 @@ final class PostgresFeedRepository {
         from entries e
         join feeds f on f.id = e.feed_id
         left join entry_contents c on c.entry_id = e.id
-        where f.enabled = true
+        where f.enabled = true %s
+        order by e.id asc
         """
-            + afterCheckpoint
-            + "order by e.id asc";
+            .formatted(afterCheckpoint);
 
     try (var connection = connectionPool.getConnection();
         var statement = connection.prepareStatement(sql)) {
