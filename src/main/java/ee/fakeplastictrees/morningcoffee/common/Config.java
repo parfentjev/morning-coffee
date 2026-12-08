@@ -90,6 +90,7 @@ public final class Config {
 
   /// Configures feed polling.
   public static final class Reader {
+    private final boolean enabled;
     private final long pollIntervalSeconds;
     private final long requestThrottlingDelaySeconds;
     private final List<IPAddress> blockedNetworks;
@@ -98,6 +99,7 @@ public final class Config {
 
     private Reader() {
       var env = new EnvironmentReader("READER");
+      this.enabled = env.optional("ENABLED", true, Boolean::valueOf);
       this.pollIntervalSeconds = env.optional("POLL_INTERVAL_SECONDS", 1800L, Long::valueOf);
       this.requestThrottlingDelaySeconds =
           env.optional("REQUEST_THROTTLING_DELAY_SECONDS", 30L, Long::valueOf);
@@ -105,6 +107,11 @@ public final class Config {
           env.optional("BLOCKED_NETWORKS", List.of(), Reader::mapStringToIpAddress);
       this.maxParallelFetches = env.optional("MAX_PARALLEL_FETCHES", 5, Integer::valueOf);
       this.maxEntriesPerFetch = env.optional("MAX_ENTRIES_PER_FETCH", 10, Integer::valueOf);
+    }
+
+    /// {@return whether scheduled feed polling is enabled}
+    public boolean enabled() {
+      return enabled;
     }
 
     /// {@return the interval between feed polls, in seconds}
@@ -219,15 +226,22 @@ public final class Config {
 
     /// Configures the local time for daily brief generation.
     public static final class Schedule {
+      private final boolean enabled;
       private final ZoneId timeZone;
       private final int hour;
       private final int minute;
 
       private Schedule() {
         var env = new EnvironmentReader("BRIEF_SCHEDULE");
+        this.enabled = env.optional("ENABLED", true, Boolean::valueOf);
         this.timeZone = ZoneId.of(env.optional("TIME_ZONE", "Etc/UTC"));
         this.hour = env.optional("HOUR", 6, Integer::valueOf);
         this.minute = env.optional("MINUTE", 0, Integer::valueOf);
+      }
+
+      /// {@return whether daily brief generation is enabled}
+      public boolean enabled() {
+        return enabled;
       }
 
       /// {@return the time zone for the daily brief}

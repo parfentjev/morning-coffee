@@ -50,13 +50,17 @@ public class App implements Closeable {
             config.repository().postgresPassword());
 
     var feedService = new FeedService(pool);
-    reader = new ScheduledFeedReader(config.reader(), feedService);
-    reader.start();
+    if (config.reader().enabled()) {
+      reader = new ScheduledFeedReader(config.reader(), feedService);
+      reader.start();
+    }
 
     var briefService = BriefServiceFactory.get(config.brief().service(), pool);
-    briefGenerator =
-        new ScheduledBriefGenerator(config.brief().schedule(), briefService, feedService);
-    briefGenerator.start();
+    var briefSchedule = config.brief().schedule();
+    if (briefSchedule.enabled()) {
+      briefGenerator = new ScheduledBriefGenerator(briefSchedule, briefService, feedService);
+      briefGenerator.start();
+    }
 
     var templateService = new PebbleTemplateService();
     var staticHandler = new StaticHandler();

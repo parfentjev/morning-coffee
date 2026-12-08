@@ -1,25 +1,29 @@
 package ee.fakeplastictrees.morningcoffee.brief;
 
 import ee.fakeplastictrees.morningcoffee.common.Config;
-import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
+import ee.fakeplastictrees.morningcoffee.feed.FeedEntryWithContentDto;
 import ee.fakeplastictrees.morningcoffee.feed.FeedService;
 import java.io.Closeable;
+import java.io.StringWriter;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.util.NoSuchElementException;
-import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import javax.xml.stream.XMLOutputFactory;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamWriter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 public class ScheduledBriefGenerator implements Closeable {
   private static final Logger logger = LogManager.getLogger();
+
   private static final int RETRY_LIMIT = 3;
   private static final int MIN_ENTRIES = 5;
+  private static final int FIRST_BRIEF_ENTRIES = 20;
 
   private final BriefService briefService;
   private final FeedService feedService;
@@ -67,49 +71,37 @@ public class ScheduledBriefGenerator implements Closeable {
     executor.schedule(
         () -> {
           try {
-            logger.debug("generating a new brief");
-
-            // TODO: propagate cursor read failures so the scheduler retries
             var lastEntryId =
                 briefService.latest(1).stream()
                     .findFirst()
                     .map(BriefDto::lastEntryfId)
-                    .or(
+                    .orElseGet(
                         () -> {
                           try {
-                            // TODO: explain why 21; don't forget why before that
-                            return Optional.of(feedService.getEntries(21).getLast().id());
-                          } catch (NoSuchElementException e) {
-                            // TODO: idk,  do something
-                            return Optional.empty();
-                          } catch (RepositoryException e) {
-                            // TODO: propagate
-                            return Optional.empty();
+                            // FIRST_BRIEF_ENTRIES says: "I want n latest entires in the first
+                            // brief." So we need to get `n + 1` entires to use that `+ 1` as a
+                            // cutoff point for `getEntriesWithContentAfterId` below.
+                            return feedService.getEntries(FIRST_BRIEF_ENTRIES + 1).getLast().id();
+                          } catch (Exception e) {
+                            throw new RuntimeException(e);
                           }
                         });
 
-            if (lastEntryId.isPresent()) {
-              var feedEntries = feedService.getEntriesWithContentAfterId(lastEntryId.get());
-              if (feedEntries.size() >= MIN_ENTRIES) {
-                // TODO: update the prompt, the current assumes the model should be aware of the
-                // current date
-                // TODO: entry can potentially contain breaking symbols, escape?
-                var formattedFeedEntries =
-                    feedEntries.stream()
-                        .map(
-                            entry ->
-                                """
-                                <entry feedName="%s" title="%s" link="%s" publishedAt="%s" body="%s" />
-                                """
-                                    .formatted(
-                                        entry.feedName(),
-                                        entry.title(),
-                                        entry.link(),
-                                        entry.publishedAt(),
-                                        entry.body()))
-                        .collect(Collectors.joining());
-                briefService.generate(formattedFeedEntries, feedEntries.getFirst().id());
-              }
+            var feedEntries = feedService.getEntriesWithContentAfterId(lastEntryId);
+            var entryCount = feedEntries.size();
+            if (entryCount >= MIN_ENTRIES) {
+              logger.info("generating a brief from {} feed entries", entryCount);
+              var formattedFeedEntries =
+                  feedEntries.stream()
+                      .map(ScheduledBriefGenerator::formatEntry)
+                      .collect(Collectors.joining("\n", "<feedEntries>\n", "\n</feedEntries>"));
+              briefService.generate(formattedFeedEntries, feedEntries.getFirst().id());
+              logger.info("generated a brief from {} feed entries", entryCount);
+            } else {
+              logger.info(
+                  "skipping brief generation with {} of {} required entries",
+                  entryCount,
+                  MIN_ENTRIES);
             }
 
             scheduleNext(0);
@@ -120,6 +112,34 @@ public class ScheduledBriefGenerator implements Closeable {
         },
         timeUntil.toNanos(),
         TimeUnit.NANOSECONDS);
+  }
+
+  private static String formatEntry(FeedEntryWithContentDto entry) {
+    var output = new StringWriter();
+    try {
+      var writer = XMLOutputFactory.newDefaultFactory().createXMLStreamWriter(output);
+      writer.writeStartElement("entity");
+      writeElement(writer, "feedName", entry.feedName());
+      writeElement(writer, "title", entry.title());
+      writeElement(writer, "link", entry.link());
+      writeElement(writer, "publishedAt", entry.publishedAt().toString());
+      writeElement(writer, "body", entry.body());
+      writer.writeEndElement();
+      writer.close();
+
+      return output.toString();
+    } catch (XMLStreamException e) {
+      throw new IllegalStateException("failed to format feed entry " + entry.id(), e);
+    }
+  }
+
+  private static void writeElement(XMLStreamWriter writer, String name, String value)
+      throws XMLStreamException {
+    writer.writeStartElement(name);
+    if (value != null) {
+      writer.writeCharacters(value);
+    }
+    writer.writeEndElement();
   }
 
   private Duration timeUntilScheduledHour() {

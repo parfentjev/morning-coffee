@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.util.Map;
 
 /// Serves static resources under the `/static/` request path.
-public class StaticHandler extends AbstractHttpHandler {
+public final class StaticHandler extends AbstractHttpHandler {
   private static final String REQUEST_PATH_PREFIX = "/static/";
   private final Map<String, Response> resources;
 

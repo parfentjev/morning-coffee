@@ -292,7 +292,7 @@ final class FeedCoordinator {
     }
   }
 
-  private final class HostState {
+  private static final class HostState {
     private Admission owner;
     private Long deadline;
 

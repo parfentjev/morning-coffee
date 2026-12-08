@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-class AnthropicBriefService implements BriefService {
+final class AnthropicBriefService implements BriefService {
   private final Logger logger = LogManager.getLogger();
   private final Config.Brief.Service.Anthropic config;
   private final BriefRepository repository;
@@ -37,10 +37,7 @@ class AnthropicBriefService implements BriefService {
 
   @Override
   public void generate(String feedEntries, UUID lastEntryId) throws BriefServiceException {
-    var prompt =
-        "<instruction>%s</instruction><feedEntries>%s</feedEntries>"
-            .formatted(config.basePrompt(), feedEntries);
-    var response = callProvider(prompt);
+    var response = callProvider(feedEntries);
     if (response.failure().isPresent()) {
       var message = "call to provider failed: %s".formatted(response.failure().get());
       throw new BriefServiceException(message);
@@ -108,14 +105,7 @@ class AnthropicBriefService implements BriefService {
     }
   }
 
-  private ProviderResponse callProvider(String prompt) throws BriefServiceException {
-    logger.debug("calling model with: {}", prompt);
-    // TODO: temporary stub
-    if (true) {
-      return new ProviderResponse(
-          Optional.of("temporary stub"), Optional.of(StopReason.END_TURN), Optional.empty());
-    }
-
+  private ProviderResponse callProvider(String feedEntries) throws BriefServiceException {
     try {
       var message =
           client
@@ -123,9 +113,17 @@ class AnthropicBriefService implements BriefService {
               .create(
                   MessageCreateParams.builder()
                       .maxTokens(config.maxTokens())
-                      .addUserMessage(prompt)
+                      .system(config.basePrompt())
+                      .addUserMessage(feedEntries)
                       .model(config.model())
                       .build());
+
+      var usage = message.usage();
+      logger.info(
+          "brief token usage: input={}, output={}, output limit={}",
+          usage.inputTokens(),
+          usage.outputTokens(),
+          config.maxTokens());
 
       var body = new StringBuilder();
       for (var block : message.content()) {
