@@ -153,11 +153,12 @@ final class PostgresFeedRepository {
 
   /// Returns entries from enabled feeds for brief generation, in ascending entry ID order.
   ///
-  /// @param checkpoint exclusive entry ID after which to resume, or empty to select all eligible entries
+  /// @param checkpoint exclusive entry ID after which to resume, or empty to select all eligible
+  ///   entries
   List<FeedEntryWithContentDto> getBriefEntries(Optional<UUID> checkpoint)
       throws RepositoryException {
     var entries = new ArrayList<FeedEntryWithContentDto>();
-    var afterCheckpoint = checkpoint.isPresent() ? "and e.id > ?" : "";
+    var afterCheckpoint = checkpoint.isPresent() ? "and e.id > ? " : "";
 
     var sql =
         """
@@ -166,10 +167,10 @@ final class PostgresFeedRepository {
         from entries e
         join feeds f on f.id = e.feed_id
         left join entry_contents c on c.entry_id = e.id
-        where f.enabled = true %s
-        order by e.id asc
+        where f.enabled = true
         """
-            .formatted(afterCheckpoint);
+            + afterCheckpoint
+            + "order by e.id asc";
 
     try (var connection = connectionPool.getConnection();
         var statement = connection.prepareStatement(sql)) {
