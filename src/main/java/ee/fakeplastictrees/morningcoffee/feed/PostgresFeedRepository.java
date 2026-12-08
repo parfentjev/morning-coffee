@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /// Provides PostgreSQL persistence for feeds and feed entries.
@@ -150,9 +151,13 @@ final class PostgresFeedRepository {
     return entries;
   }
 
-  /// Returns entries and their optional content, newest entry ID first.
-  List<FeedEntryWithContentDto> getEntriesWithContentAfterId(UUID id) throws RepositoryException {
+  /// Returns entries from enabled feeds for brief generation, in ascending entry ID order.
+  ///
+  /// @param checkpoint exclusive entry ID after which to resume, or empty to select all eligible entries
+  List<FeedEntryWithContentDto> getBriefEntries(Optional<UUID> checkpoint)
+      throws RepositoryException {
     var entries = new ArrayList<FeedEntryWithContentDto>();
+    var afterCheckpoint = checkpoint.isPresent() ? "and e.id > ?" : "";
 
     var sql =
         """
@@ -161,13 +166,17 @@ final class PostgresFeedRepository {
         from entries e
         join feeds f on f.id = e.feed_id
         left join entry_contents c on c.entry_id = e.id
-        where f.enabled = true and e.id > ?
-        order by e.id desc
-        """;
+        where f.enabled = true %s
+        order by e.id asc
+        """
+            .formatted(afterCheckpoint);
 
     try (var connection = connectionPool.getConnection();
         var statement = connection.prepareStatement(sql)) {
-      statement.setObject(1, id);
+      if (checkpoint.isPresent()) {
+        statement.setObject(1, checkpoint.orElseThrow());
+      }
+
       try (var result = statement.executeQuery()) {
         while (result.next()) {
           entries.add(

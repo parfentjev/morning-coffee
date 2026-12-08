@@ -4,6 +4,8 @@ import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.errors.AnthropicException;
 import com.anthropic.errors.AnthropicInvalidDataException;
+import com.anthropic.errors.BadRequestException;
+import com.anthropic.errors.ContentTooLargeException;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.Model;
 import com.anthropic.models.messages.StopReason;
@@ -44,6 +46,10 @@ final class AnthropicBriefService implements BriefService {
     }
 
     var stopReason = response.stopReason();
+    if (stopReason.filter(reason -> reason.equals(StopReason.MAX_TOKENS)
+        || reason.equals(StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED)).isPresent()) {
+      throw new BriefSizeException("provider reached " + stopReason.get().asString());
+    }
     if (stopReason.isEmpty() || stopReason.get().equals(StopReason.END_TURN) == false) {
       var asString = response.stopReason().map(StopReason::asString).orElse("empty");
       var message = "unexpected stop reason: %s".formatted(asString);
@@ -70,14 +76,8 @@ final class AnthropicBriefService implements BriefService {
   }
 
   @Override
-  public List<BriefDto> latest(int n) {
-    try {
-      return repository.latest(n).stream().map(Mapper::briefToBriefDto).toList();
-    } catch (RepositoryException e) {
-      logger.warn("failed to get latest friefs", e);
-
-      return List.of();
-    }
+  public List<BriefDto> latest(int n) throws RepositoryException {
+    return repository.latest(n).stream().map(Mapper::briefToBriefDto).toList();
   }
 
   private void assertConfigValid(Config.Brief.Service.Anthropic config) {
@@ -132,6 +132,14 @@ final class AnthropicBriefService implements BriefService {
 
       return new ProviderResponse(
           Optional.of(body.toString()), message.stopReason(), Optional.empty());
+    } catch (ContentTooLargeException e) {
+      throw new BriefSizeException("brief request exceeds provider size limit", e);
+    } catch (BadRequestException e) {
+      // Some context-limit rejections arrive as a generic HTTP 400.
+      if (e.apiMessage().orElse("").contains("prompt is too long")) {
+        throw new BriefSizeException("brief prompt exceeds model context", e);
+      }
+      throw new BriefServiceException("invalid brief request", e);
     } catch (AnthropicException e) {
       throw new BriefServiceException("anthropic client exception", e);
     }
