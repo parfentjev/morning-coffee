@@ -12,75 +12,67 @@ import com.anthropic.models.messages.StopReason;
 import ee.fakeplastictrees.morningcoffee.common.Config;
 import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-final class AnthropicBriefService implements BriefService {
+/// Generates and stores Markdown briefs using Anthropic.
+final class AnthropicBriefGenerator implements BriefGenerator {
   private final Logger logger = LogManager.getLogger();
-  private final Config.Brief.Service.Anthropic config;
+  private final Config.Brief.Generator.Anthropic config;
   private final BriefRepository repository;
   private final AnthropicClient client;
 
-  /// Creates a brief service using the configured Anthropic account.
-  ///
-  /// @param config provider credentials and generation settings
-  /// @param repository storage for published briefs
-  /// @throws IllegalArgumentException if the provider configuration is invalid
-  AnthropicBriefService(Config.Brief.Service.Anthropic config, BriefRepository repository) {
+  AnthropicBriefGenerator(Config.Brief.Generator.Anthropic config, BriefRepository repository) {
     assertConfigValid(config);
-
     this.config = config;
     this.repository = repository;
     this.client = AnthropicOkHttpClient.builder().apiKey(config.apiKey()).build();
   }
 
   @Override
-  public void generate(String feedEntries, UUID lastEntryId) throws BriefServiceException {
+  public void generate(String feedEntries, UUID lastEntryId) throws BriefGenerationException {
     var response = callProvider(feedEntries);
     if (response.failure().isPresent()) {
       var message = "call to provider failed: %s".formatted(response.failure().get());
-      throw new BriefServiceException(message);
+      throw new BriefGenerationException(message);
     }
 
     var stopReason = response.stopReason();
-    if (stopReason.filter(reason -> reason.equals(StopReason.MAX_TOKENS)
-        || reason.equals(StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED)).isPresent()) {
+    if (stopReason
+        .filter(reason ->
+            reason.equals(StopReason.MAX_TOKENS)
+                || reason.equals(StopReason.MODEL_CONTEXT_WINDOW_EXCEEDED))
+        .isPresent()) {
       throw new BriefSizeException("provider reached " + stopReason.get().asString());
     }
     if (stopReason.isEmpty() || stopReason.get().equals(StopReason.END_TURN) == false) {
       var asString = response.stopReason().map(StopReason::asString).orElse("empty");
       var message = "unexpected stop reason: %s".formatted(asString);
-      throw new BriefServiceException(message);
+      throw new BriefGenerationException(message);
     }
 
     if (response.brief().isEmpty()) {
       var message = "brief is empty";
-      throw new BriefServiceException(message);
+      throw new BriefGenerationException(message);
     }
 
     var body = response.brief().get();
     if (body.isBlank()) {
       var message = "brief is blank";
-      throw new BriefServiceException(message);
+      throw new BriefGenerationException(message);
     }
 
     try {
       var brief = new Brief(OffsetDateTime.now(), body, lastEntryId);
       repository.save(brief);
     } catch (RepositoryException e) {
-      throw new BriefServiceException("failed to save brief", e);
+      throw new BriefGenerationException("failed to save brief", e);
     }
   }
 
-  @Override
-  public List<BriefDto> latest(int n) throws RepositoryException {
-    return repository.latest(n).stream().map(Mapper::briefToBriefDto).toList();
-  }
-
-  private void assertConfigValid(Config.Brief.Service.Anthropic config) {
+  private void assertConfigValid(Config.Brief.Generator.Anthropic config) {
     if (config.apiKey() == null || config.apiKey().isBlank()) {
       throw new IllegalArgumentException("api key is required");
     }
@@ -105,7 +97,7 @@ final class AnthropicBriefService implements BriefService {
     }
   }
 
-  private ProviderResponse callProvider(String feedEntries) throws BriefServiceException {
+  private ProviderResponse callProvider(String feedEntries) throws BriefGenerationException {
     try {
       var message =
           client
@@ -139,9 +131,9 @@ final class AnthropicBriefService implements BriefService {
       if (e.apiMessage().orElse("").contains("prompt is too long")) {
         throw new BriefSizeException("brief prompt exceeds model context", e);
       }
-      throw new BriefServiceException("invalid brief request", e);
+      throw new BriefGenerationException("invalid brief request", e);
     } catch (AnthropicException e) {
-      throw new BriefServiceException("anthropic client exception", e);
+      throw new BriefGenerationException("anthropic client exception", e);
     }
   }
 

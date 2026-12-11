@@ -4,7 +4,7 @@ import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import java.util.List;
 
 /// Stores and retrieves published briefs.
-interface BriefRepository {
+public interface BriefRepository {
   /// Stores a brief with its publication time.
   ///
   /// @param brief the brief to store

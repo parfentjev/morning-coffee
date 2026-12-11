@@ -2,7 +2,7 @@ package ee.fakeplastictrees.morningcoffee.webserver;
 
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
-import ee.fakeplastictrees.morningcoffee.brief.BriefService;
+import ee.fakeplastictrees.morningcoffee.brief.BriefProvider;
 import ee.fakeplastictrees.morningcoffee.common.Config;
 import ee.fakeplastictrees.morningcoffee.feed.FeedService;
 import ee.fakeplastictrees.morningcoffee.webserver.handler.RequestRouter;
@@ -23,7 +23,7 @@ public class WebServer implements Closeable {
 
   private final Config.WebServer config;
   private final FeedService feedService;
-  private final BriefService briefService;
+  private final BriefProvider briefProvider;
   private final TemplateService templateService;
   private final HttpHandler staticHandler;
   private final ExecutorService requestExecutor;
@@ -34,18 +34,18 @@ public class WebServer implements Closeable {
   ///
   /// @param config web server configuration
   /// @param feedService service providing feed entries
-  /// @param briefService service that supplies briefs for the brief page
+  /// @param briefProvider provider that supplies briefs for the brief page
   /// @param templateService service that manages dynamic HTML templates
   /// @param staticHandler handler that serves static resources
   public WebServer(
       Config.WebServer config,
       FeedService feedService,
-      BriefService briefService,
+      BriefProvider briefProvider,
       TemplateService templateService,
       HttpHandler staticHandler) {
     this.config = config;
     this.feedService = feedService;
-    this.briefService = briefService;
+    this.briefProvider = briefProvider;
     this.templateService = templateService;
     this.staticHandler = staticHandler;
     this.requestExecutor = Executors.newVirtualThreadPerTaskExecutor();
@@ -57,7 +57,7 @@ public class WebServer implements Closeable {
   public void start() throws WebServerException {
     server = createHttpServer(config.serverHostname(), config.serverPort());
     RequestRouter.registerHandlers(
-        config, feedService, server, briefService, templateService, staticHandler);
+        config, feedService, server, briefProvider, templateService, staticHandler);
     server.setExecutor(requestExecutor);
     server.start();
 

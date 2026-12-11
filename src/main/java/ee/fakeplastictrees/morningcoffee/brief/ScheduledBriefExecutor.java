@@ -20,22 +20,34 @@ import javax.xml.stream.XMLStreamWriter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public class ScheduledBriefGenerator implements Closeable {
+/// Schedules daily brief generation and retries failed attempts.
+public class ScheduledBriefExecutor implements Closeable {
   private static final Logger logger = LogManager.getLogger();
 
   private static final int RETRY_LIMIT = 3;
   private static final int MIN_ENTRIES = 10;
 
-  private final BriefService briefService;
+  private final BriefProvider briefProvider;
+  private final BriefGenerator briefGenerator;
   private final FeedService feedService;
   private final ZoneId timeZone;
   private final int scheduledHour;
   private final int scheduledMinute;
   private final ScheduledExecutorService executor = Executors.newScheduledThreadPool(1);
 
-  public ScheduledBriefGenerator(
-      Config.Brief.Schedule config, BriefService briefService, FeedService feedService) {
-    this.briefService = briefService;
+  /// Creates the daily job that resumes from the latest published brief.
+  ///
+  /// @param config local schedule for generation
+  /// @param briefProvider reader for the last published checkpoint
+  /// @param briefGenerator generator for the selected feed entries
+  /// @param feedService source of pending feed entries
+  public ScheduledBriefExecutor(
+      Config.Brief.Schedule config,
+      BriefProvider briefProvider,
+      BriefGenerator briefGenerator,
+      FeedService feedService) {
+    this.briefProvider = briefProvider;
+    this.briefGenerator = briefGenerator;
     this.feedService = feedService;
 
     this.timeZone = config.timeZone();
@@ -43,6 +55,7 @@ public class ScheduledBriefGenerator implements Closeable {
     this.scheduledMinute = config.minute();
   }
 
+  /// Schedules the first run at the configured local time.
   public void start() {
     scheduleNext(0, OptionalInt.empty());
   }
@@ -77,7 +90,7 @@ public class ScheduledBriefGenerator implements Closeable {
         () -> {
           try {
             var checkpoint =
-                briefService.latest(1).stream().findFirst().map(BriefDto::lastEntryfId);
+                briefProvider.latest(1).stream().findFirst().map(BriefDto::lastEntryfId);
             var entries = feedService.getBriefEntries(checkpoint);
             if (entries.size() >= MIN_ENTRIES) {
               var count = Math.min(entries.size(), maxBatchEntries.orElse(entries.size()));
@@ -109,17 +122,17 @@ public class ScheduledBriefGenerator implements Closeable {
   /// @param entries nonempty batch in ascending entry ID order
   /// @return a smaller batch size after a provider size failure, or empty when generation succeeds
   ///   or a single entry already reaches the provider limit
-  /// @throws BriefServiceException if generation or persistence fails for another reason
+  /// @throws BriefGenerationException if generation or persistence fails for another reason
   private OptionalInt generateBatch(List<FeedEntryWithContentDto> entries)
-      throws BriefServiceException {
+      throws BriefGenerationException {
     var xml =
         entries.stream()
-            .map(ScheduledBriefGenerator::formatEntry)
+            .map(ScheduledBriefExecutor::formatEntry)
             .collect(Collectors.joining("\n", "<feedEntries>\n", "\n</feedEntries>"));
 
     try {
-      briefService.generate(xml, entries.getLast().id());
-      logger.info("generated a brief from {} feed entries", entries.size());
+      briefGenerator.generate(xml, entries.getLast().id());
+      logger.info("completed generation request for {} feed entries", entries.size());
     } catch (BriefSizeException e) {
       logger.warn("brief size limit reached with {} entries", entries.size(), e);
       if (entries.size() > 1) {

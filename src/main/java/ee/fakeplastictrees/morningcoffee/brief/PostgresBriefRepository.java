@@ -8,13 +8,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-class PostgresBriefRepository implements BriefRepository {
+public class PostgresBriefRepository implements BriefRepository {
   private final ConnectionPool pool;
 
   /// Creates a repository for briefs stored in PostgreSQL.
   ///
   /// @param pool connection pool used for reads and writes
-  PostgresBriefRepository(ConnectionPool pool) {
+  public PostgresBriefRepository(ConnectionPool pool) {
     this.pool = pool;
   }
 

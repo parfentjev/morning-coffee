@@ -2,8 +2,10 @@ package ee.fakeplastictrees.morningcoffee;
 
 import static java.util.Optional.ofNullable;
 
-import ee.fakeplastictrees.morningcoffee.brief.BriefServiceFactory;
-import ee.fakeplastictrees.morningcoffee.brief.ScheduledBriefGenerator;
+import ee.fakeplastictrees.morningcoffee.brief.BriefGeneratorFactory;
+import ee.fakeplastictrees.morningcoffee.brief.DefaultBriefProvider;
+import ee.fakeplastictrees.morningcoffee.brief.PostgresBriefRepository;
+import ee.fakeplastictrees.morningcoffee.brief.ScheduledBriefExecutor;
 import ee.fakeplastictrees.morningcoffee.common.Config;
 import ee.fakeplastictrees.morningcoffee.common.ConnectionPool;
 import ee.fakeplastictrees.morningcoffee.feed.FeedService;
@@ -21,7 +23,7 @@ public class App implements Closeable {
 
   private WebServer server;
   private ScheduledFeedReader reader;
-  private ScheduledBriefGenerator briefGenerator;
+  private ScheduledBriefExecutor scheduledBriefExecutor;
   private ConnectionPool pool;
 
   /// Starts application.
@@ -55,11 +57,14 @@ public class App implements Closeable {
       reader.start();
     }
 
-    var briefService = BriefServiceFactory.get(config.brief().service(), pool);
+    var briefRepository = new PostgresBriefRepository(pool);
+    var briefProvider = new DefaultBriefProvider(briefRepository);
     var briefSchedule = config.brief().schedule();
     if (briefSchedule.enabled()) {
-      briefGenerator = new ScheduledBriefGenerator(briefSchedule, briefService, feedService);
-      briefGenerator.start();
+      var briefGenerator = BriefGeneratorFactory.get(config.brief().generator(), briefRepository);
+      scheduledBriefExecutor =
+          new ScheduledBriefExecutor(briefSchedule, briefProvider, briefGenerator, feedService);
+      scheduledBriefExecutor.start();
     }
 
     var templateService = new PebbleTemplateService();
@@ -67,14 +72,14 @@ public class App implements Closeable {
 
     server =
         new WebServer(
-            config.webServer(), feedService, briefService, templateService, staticHandler);
+            config.webServer(), feedService, briefProvider, templateService, staticHandler);
     server.start();
   }
 
   @Override
   public void close() {
     ofNullable(server).ifPresent(WebServer::close);
-    ofNullable(briefGenerator).ifPresent(ScheduledBriefGenerator::close);
+    ofNullable(scheduledBriefExecutor).ifPresent(ScheduledBriefExecutor::close);
     ofNullable(reader).ifPresent(ScheduledFeedReader::close);
     ofNullable(pool).ifPresent(ConnectionPool::close);
   }

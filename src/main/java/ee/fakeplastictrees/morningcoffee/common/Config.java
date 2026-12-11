@@ -206,17 +206,15 @@ public final class Config {
 
   /// Configures Brief providers.
   public static final class Brief {
-    private final Service service;
     private final Schedule schedule;
 
     private Brief() {
-      this.service = new Service();
       this.schedule = new Schedule();
     }
 
-    /// {@return the brief service configuration}
-    public Service service() {
-      return service;
+    /// {@return generation settings read when the scheduler is enabled}
+    public Generator generator() {
+      return new Generator();
     }
 
     /// {@return the daily brief schedule}
@@ -261,14 +259,12 @@ public final class Config {
     }
 
     /// Configures brief provider selection and provider-specific settings.
-    public static final class Service {
+    public static final class Generator {
       private final String provider;
-      private final Anthropic anthropic;
 
-      private Service() {
-        var env = new EnvironmentReader("BRIEF_SERVICE");
+      private Generator() {
+        var env = new EnvironmentReader("BRIEF_GENERATOR");
         this.provider = env.optional("PROVIDER", "DUMMY");
-        this.anthropic = new Anthropic();
       }
 
       /// {@return the configured brief provider name}
@@ -278,7 +274,7 @@ public final class Config {
 
       /// {@return the configuration for the Anthropic brief provider}
       public Anthropic anthropic() {
-        return anthropic;
+        return new Anthropic();
       }
 
       /// Configures Anthropic Brief providers.
@@ -289,7 +285,7 @@ public final class Config {
         private final String model;
 
         private Anthropic() {
-          var env = new EnvironmentReader("BRIEF_SERVICE_ANTHROPIC");
+          var env = new EnvironmentReader("BRIEF_GENERATOR_ANTHROPIC");
           this.apiKey = env.optional("API_KEY", null);
 
           var basePromptBase64 = env.optional("BASE_PROMPT", null);
