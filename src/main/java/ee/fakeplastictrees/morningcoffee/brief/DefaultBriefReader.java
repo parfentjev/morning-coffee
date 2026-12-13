@@ -4,11 +4,11 @@ import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import java.util.List;
 
 /// Retrieves published briefs from the shared repository.
-public class DefaultBriefProvider implements BriefProvider {
+final class DefaultBriefReader implements BriefReader {
   private final BriefRepository repository;
 
   /// @param repository storage to query for published briefs
-  public DefaultBriefProvider(BriefRepository repository) {
+  DefaultBriefReader(BriefRepository repository) {
     this.repository = repository;
   }
 

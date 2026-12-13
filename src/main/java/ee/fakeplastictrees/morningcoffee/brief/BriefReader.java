@@ -4,7 +4,7 @@ import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import java.util.List;
 
 /// Brief retrieval.
-public interface BriefProvider {
+public interface BriefReader {
   /// Retrieves the most recently published briefs.
   ///
   /// @param n maximum number of briefs to return

@@ -2,7 +2,7 @@ package ee.fakeplastictrees.morningcoffee.webserver;
 
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
-import ee.fakeplastictrees.morningcoffee.brief.BriefProvider;
+import ee.fakeplastictrees.morningcoffee.brief.BriefReader;
 import ee.fakeplastictrees.morningcoffee.common.Config;
 import ee.fakeplastictrees.morningcoffee.feed.FeedService;
 import ee.fakeplastictrees.morningcoffee.webserver.handler.RequestRouter;
@@ -17,13 +17,13 @@ import java.util.concurrent.TimeUnit;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-/// Serves feed entries over HTTP.
+/// Serves feed entries and published briefs over HTTP.
 public class WebServer implements Closeable {
   private static final Logger logger = LogManager.getLogger();
 
   private final Config.WebServer config;
   private final FeedService feedService;
-  private final BriefProvider briefProvider;
+  private final BriefReader briefReader;
   private final TemplateService templateService;
   private final HttpHandler staticHandler;
   private final ExecutorService requestExecutor;
@@ -34,18 +34,18 @@ public class WebServer implements Closeable {
   ///
   /// @param config web server configuration
   /// @param feedService service providing feed entries
-  /// @param briefProvider provider that supplies briefs for the brief page
+  /// @param briefReader reader for published briefs
   /// @param templateService service that manages dynamic HTML templates
   /// @param staticHandler handler that serves static resources
   public WebServer(
       Config.WebServer config,
       FeedService feedService,
-      BriefProvider briefProvider,
+      BriefReader briefReader,
       TemplateService templateService,
       HttpHandler staticHandler) {
     this.config = config;
     this.feedService = feedService;
-    this.briefProvider = briefProvider;
+    this.briefReader = briefReader;
     this.templateService = templateService;
     this.staticHandler = staticHandler;
     this.requestExecutor = Executors.newVirtualThreadPerTaskExecutor();
@@ -57,7 +57,7 @@ public class WebServer implements Closeable {
   public void start() throws WebServerException {
     server = createHttpServer(config.serverHostname(), config.serverPort());
     RequestRouter.registerHandlers(
-        config, feedService, server, briefProvider, templateService, staticHandler);
+        config, feedService, server, briefReader, templateService, staticHandler);
     server.setExecutor(requestExecutor);
     server.start();
 

@@ -2,7 +2,7 @@ package ee.fakeplastictrees.morningcoffee.brief;
 
 import java.io.Serial;
 
-/// Signals a failure while generating or storing a brief.
+/// Signals a failure while generating a brief.
 public class BriefGenerationException extends Exception {
   @Serial private static final long serialVersionUID = 1L;
 
