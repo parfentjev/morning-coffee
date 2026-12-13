@@ -1,14 +1,17 @@
 package ee.fakeplastictrees.morningcoffee.brief;
 
 import ee.fakeplastictrees.morningcoffee.common.Config;
+import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import ee.fakeplastictrees.morningcoffee.feed.FeedEntryWithContentDto;
 import ee.fakeplastictrees.morningcoffee.feed.FeedService;
 import java.io.Closeable;
 import java.io.StringWriter;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -20,14 +23,16 @@ import javax.xml.stream.XMLStreamWriter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-/// Schedules daily brief generation and retries failed attempts.
+/// Schedules daily brief publication and retries failures while reading inputs or generating a brief.
+/// If saving fails, the job logs the generated brief and resumes at the next daily run.
 public class ScheduledBriefExecutor implements Closeable {
   private static final Logger logger = LogManager.getLogger();
 
   private static final int RETRY_LIMIT = 3;
   private static final int MIN_ENTRIES = 10;
 
-  private final BriefProvider briefProvider;
+  private final BriefRepository repository;
+  private final BriefReader briefReader;
   private final BriefGenerator briefGenerator;
   private final FeedService feedService;
   private final ZoneId timeZone;
@@ -38,15 +43,18 @@ public class ScheduledBriefExecutor implements Closeable {
   /// Creates the daily job that resumes from the latest published brief.
   ///
   /// @param config local schedule for generation
-  /// @param briefProvider reader for the last published checkpoint
+  /// @param repository storage for generated briefs
+  /// @param briefReader reader for the last published checkpoint
   /// @param briefGenerator generator for the selected feed entries
   /// @param feedService source of pending feed entries
   public ScheduledBriefExecutor(
       Config.Brief.Schedule config,
-      BriefProvider briefProvider,
+      BriefRepository repository,
+      BriefReader briefReader,
       BriefGenerator briefGenerator,
       FeedService feedService) {
-    this.briefProvider = briefProvider;
+    this.repository = repository;
+    this.briefReader = briefReader;
     this.briefGenerator = briefGenerator;
     this.feedService = feedService;
 
@@ -90,7 +98,7 @@ public class ScheduledBriefExecutor implements Closeable {
         () -> {
           try {
             var checkpoint =
-                briefProvider.latest(1).stream().findFirst().map(BriefDto::lastEntryfId);
+                briefReader.latest(1).stream().findFirst().map(BriefDto::lastEntryfId);
             var entries = feedService.getBriefEntries(checkpoint);
             if (entries.size() >= MIN_ENTRIES) {
               var count = Math.min(entries.size(), maxBatchEntries.orElse(entries.size()));
@@ -117,26 +125,39 @@ public class ScheduledBriefExecutor implements Closeable {
         TimeUnit.NANOSECONDS);
   }
 
-  /// Requests a brief for the supplied entries, using the last entry as its checkpoint.
+  /// Generates and attempts to save a brief using the last entry as its checkpoint.
   ///
   /// @param entries nonempty batch in ascending entry ID order
-  /// @return a smaller batch size after a provider size failure, or empty when generation succeeds
-  ///   or a single entry already reaches the provider limit
-  /// @throws BriefGenerationException if generation or persistence fails for another reason
+  /// @return a smaller batch size if the provider limit is reached and the batch can be reduced,
+  ///   or empty to resume the daily schedule
+  /// @throws BriefGenerationException if generation fails for a reason other than the size limit
   private OptionalInt generateBatch(List<FeedEntryWithContentDto> entries)
-      throws BriefGenerationException {
+      throws BriefGenerationException, RepositoryException {
     var xml =
         entries.stream()
             .map(ScheduledBriefExecutor::formatEntry)
             .collect(Collectors.joining("\n", "<feedEntries>\n", "\n</feedEntries>"));
 
+    Optional<String> briefBody;
     try {
-      briefGenerator.generate(xml, entries.getLast().id());
+      briefBody = Optional.of(briefGenerator.generate(xml));
       logger.info("completed generation request for {} feed entries", entries.size());
+
     } catch (BriefSizeException e) {
+      briefBody = Optional.empty();
       logger.warn("brief size limit reached with {} entries", entries.size(), e);
       if (entries.size() > 1) {
         return OptionalInt.of(Math.max(1, entries.size() / 3));
+      }
+    }
+
+    if (briefBody.isPresent()) {
+      var brief = new Brief(OffsetDateTime.now(), briefBody.get(), entries.getLast().id());
+      try {
+        repository.save(brief);
+      } catch (RepositoryException e) {
+        var message = "failed to save brief: %s".formatted(brief);
+        logger.error(message, e);
       }
     }
 

@@ -7,14 +7,13 @@ public class BriefGeneratorFactory {
   /// Creates a brief generator for the configured provider.
   ///
   /// @param config provider selection and provider-specific settings
-  /// @param briefRepository storage for generated briefs
   /// @return the selected brief generator
   /// @throws IllegalArgumentException if the provider is unknown or its configuration is invalid
-  public static BriefGenerator get(Config.Brief.Generator config, BriefRepository briefRepository)
+  public static BriefGenerator get(Config.Brief.Generator config)
       throws IllegalArgumentException {
     return switch (Provider.valueOf(config.provider())) {
       case DUMMY -> new DummyBriefGenerator();
-      case ANTHROPIC -> new AnthropicBriefGenerator(config.anthropic(), briefRepository);
+      case ANTHROPIC -> new AnthropicBriefGenerator(config.anthropic());
     };
   }
 

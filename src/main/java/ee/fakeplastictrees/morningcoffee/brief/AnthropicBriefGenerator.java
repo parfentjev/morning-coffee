@@ -10,29 +10,24 @@ import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.Model;
 import com.anthropic.models.messages.StopReason;
 import ee.fakeplastictrees.morningcoffee.common.Config;
-import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
-import java.time.OffsetDateTime;
 import java.util.Optional;
-import java.util.UUID;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-/// Generates and stores Markdown briefs using Anthropic.
+/// Generates Markdown briefs using Anthropic.
 final class AnthropicBriefGenerator implements BriefGenerator {
   private final Logger logger = LogManager.getLogger();
   private final Config.Brief.Generator.Anthropic config;
-  private final BriefRepository repository;
   private final AnthropicClient client;
 
-  AnthropicBriefGenerator(Config.Brief.Generator.Anthropic config, BriefRepository repository) {
+  AnthropicBriefGenerator(Config.Brief.Generator.Anthropic config) {
     assertConfigValid(config);
     this.config = config;
-    this.repository = repository;
     this.client = AnthropicOkHttpClient.builder().apiKey(config.apiKey()).build();
   }
 
   @Override
-  public void generate(String feedEntries, UUID lastEntryId) throws BriefGenerationException {
+  public String generate(String feedEntries) throws BriefGenerationException {
     var response = callProvider(feedEntries);
     if (response.failure().isPresent()) {
       var message = "call to provider failed: %s".formatted(response.failure().get());
@@ -64,12 +59,7 @@ final class AnthropicBriefGenerator implements BriefGenerator {
       throw new BriefGenerationException(message);
     }
 
-    try {
-      var brief = new Brief(OffsetDateTime.now(), body, lastEntryId);
-      repository.save(brief);
-    } catch (RepositoryException e) {
-      throw new BriefGenerationException("failed to save brief", e);
-    }
+    return body;
   }
 
   private void assertConfigValid(Config.Brief.Generator.Anthropic config) {

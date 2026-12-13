@@ -3,7 +3,7 @@ package ee.fakeplastictrees.morningcoffee;
 import static java.util.Optional.ofNullable;
 
 import ee.fakeplastictrees.morningcoffee.brief.BriefGeneratorFactory;
-import ee.fakeplastictrees.morningcoffee.brief.DefaultBriefProvider;
+import ee.fakeplastictrees.morningcoffee.brief.BriefReaderFactory;
 import ee.fakeplastictrees.morningcoffee.brief.PostgresBriefRepository;
 import ee.fakeplastictrees.morningcoffee.brief.ScheduledBriefExecutor;
 import ee.fakeplastictrees.morningcoffee.common.Config;
@@ -58,12 +58,13 @@ public class App implements Closeable {
     }
 
     var briefRepository = new PostgresBriefRepository(pool);
-    var briefProvider = new DefaultBriefProvider(briefRepository);
+    var briefReader = BriefReaderFactory.get(briefRepository);
     var briefSchedule = config.brief().schedule();
     if (briefSchedule.enabled()) {
-      var briefGenerator = BriefGeneratorFactory.get(config.brief().generator(), briefRepository);
+      var briefGenerator = BriefGeneratorFactory.get(config.brief().generator());
       scheduledBriefExecutor =
-          new ScheduledBriefExecutor(briefSchedule, briefProvider, briefGenerator, feedService);
+          new ScheduledBriefExecutor(
+              briefSchedule, briefRepository, briefReader, briefGenerator, feedService);
       scheduledBriefExecutor.start();
     }
 
@@ -72,7 +73,7 @@ public class App implements Closeable {
 
     server =
         new WebServer(
-            config.webServer(), feedService, briefProvider, templateService, staticHandler);
+            config.webServer(), feedService, briefReader, templateService, staticHandler);
     server.start();
   }
 
