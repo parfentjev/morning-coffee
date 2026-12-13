@@ -9,6 +9,7 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.UnknownHostException;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandler;
@@ -68,6 +69,9 @@ class FeedClient implements Closeable {
       }
 
       return response;
+    } catch (HttpConnectTimeoutException e) {
+      var message = "http request timed out, configured timeout: %s".formatted(timeout);
+      throw new FeedClientException(message, e);
     } catch (IOException e) {
       var message = "failed to execute http request: %s".formatted(e.getMessage());
       throw new FeedClientException(message, e);
