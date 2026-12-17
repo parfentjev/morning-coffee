@@ -16,7 +16,7 @@ public final class StaticHandler extends AbstractHttpHandler {
   }
 
   @Override
-  protected String requestMethod() {
+  protected String allowedMethod() {
     return "GET";
   }
 
