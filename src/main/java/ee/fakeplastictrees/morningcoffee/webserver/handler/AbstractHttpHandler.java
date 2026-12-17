@@ -18,9 +18,8 @@ abstract class AbstractHttpHandler implements HttpHandler {
   public final void handle(HttpExchange exchange) {
     logger.debug("{} {}", exchange.getRequestMethod(), exchange.getRequestURI());
 
-    var matchingMethod = exchange.getRequestMethod().equals(requestMethod());
     Response response;
-    if (matchingMethod) {
+    if (exchange.getRequestMethod().equals(allowedMethod())) {
       try {
         response = response(exchange);
       } catch (Exception e) {
@@ -28,7 +27,8 @@ abstract class AbstractHttpHandler implements HttpHandler {
         response = Response.internalError();
       }
     } else {
-      response = Response.badRequest();
+      exchange.getResponseHeaders().set("Allow", allowedMethod());
+      response = Response.methodNotAllowed();
     }
 
     write(exchange, response.statusCode(), response.body(), response.contentType());
@@ -37,7 +37,7 @@ abstract class AbstractHttpHandler implements HttpHandler {
   /// Returns the accepted HTTP method.
   ///
   /// @return accepted HTTP method
-  protected abstract String requestMethod();
+  protected abstract String allowedMethod();
 
   /// Builds a response for a routed request with the accepted HTTP method.
   ///
@@ -96,13 +96,11 @@ abstract class AbstractHttpHandler implements HttpHandler {
       return new Response(contentType, body, statusCode);
     }
 
-    /// Creates a 400 Bad Request response.
+    /// Creates an empty 405 Method Not Allowed response.
     ///
-    /// @return bad-request response
-    protected static Response badRequest() {
-      var body = "Bad request.".getBytes(StandardCharsets.UTF_8);
-
-      return new Response(CONTENT_TYPE_TEXT_PLAIN, body, 400);
+    /// @return method-not-allowed response
+    protected static Response methodNotAllowed() {
+      return new Response(CONTENT_TYPE_TEXT_PLAIN, new byte[0], 405);
     }
 
     /// Creates a 404 Not Found response.
