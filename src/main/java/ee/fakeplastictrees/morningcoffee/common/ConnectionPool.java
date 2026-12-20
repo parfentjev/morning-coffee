@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
 
-public class ConnectionPool implements Closeable {
+public final class ConnectionPool implements Closeable {
   private final HikariDataSource dataSource;
 
   /// Opens the SQLite database and initializes its schema before workers start.
