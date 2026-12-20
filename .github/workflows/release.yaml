@@ -19,7 +19,11 @@ jobs:
         uses: actions/checkout@v7
       - name: Set up podman
         run: echo "${{ secrets.GITHUB_TOKEN }}" | podman login ${{ env.REGISTRY }} --username ${{ github.actor }} --password-stdin
-      - name: Build image
-        run: podman build -t "$IMAGE_TAG" .
-      - name: Publish image
-        run: podman push "$IMAGE_TAG"
+      - name: Set up ARM64 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Build AMD64 and ARM64 images
+        run: podman build --platform linux/amd64,linux/arm64 --manifest "$IMAGE_TAG" .
+      - name: Publish multi-architecture image
+        run: podman manifest push --all "$IMAGE_TAG" "docker://$IMAGE_TAG"
