@@ -3,42 +3,52 @@ package ee.fakeplastictrees.morningcoffee.common;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import java.io.Closeable;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.Properties;
 
-public class ConnectionPool implements Closeable {
+public final class ConnectionPool implements Closeable {
   private final HikariDataSource dataSource;
 
-  /// Creates a new database connection pool.
-  ///
-  /// @param url jdbc url string: `jdbc:postgresql://127.0.0.1:5432/database`
-  /// @param username username used to establish a connection
-  /// @param password password used to establish a connection
-  public ConnectionPool(String url, String username, String password) {
+  /// Opens the SQLite database and initializes its schema before workers start.
+  public ConnectionPool(String path) throws IOException, SQLException {
+    String schema;
+    try (var resource = ConnectionPool.class.getResourceAsStream("/schema.sql")) {
+      if (resource == null) {
+        throw new IOException("missing database schema resource");
+      }
+      schema = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
+    }
+
     var config = new HikariConfig();
-    config.setJdbcUrl(url);
-    config.setUsername(username);
-    config.setPassword(password);
-    config.setConnectionTimeout(5000);
-    config.setValidationTimeout(1000);
-    config.setInitializationFailTimeout(10000);
-    config.setMaximumPoolSize(10);
+    config.setJdbcUrl("jdbc:sqlite:" + path);
+    config.addDataSourceProperty("foreign_keys", "true");
+    config.addDataSourceProperty("busy_timeout", "5000");
     config.setMinimumIdle(1);
-    config.setAutoCommit(true);
-
-    var properties = new Properties();
-    properties.setProperty("connectTimeout", "5");
-    properties.setProperty("socketTimeout", "5");
-    config.setDataSourceProperties(properties);
-
-    this.dataSource = new HikariDataSource(config);
+    config.setMaximumPoolSize(4);
+    dataSource = new HikariDataSource(config);
+    try (var connection = dataSource.getConnection();
+        var statement = connection.createStatement()) {
+      try (var mode = statement.executeQuery("pragma journal_mode = wal")) {
+        if (!mode.next() || !"wal".equalsIgnoreCase(mode.getString(1))) {
+          throw new SQLException("could not enable SQLite write-ahead logging");
+        }
+      }
+      connection.setAutoCommit(false);
+      for (var sql : schema.split(";")) {
+        if (!sql.isBlank()) {
+          statement.executeUpdate(sql);
+        }
+      }
+      connection.commit();
+    } catch (SQLException e) {
+      dataSource.close();
+      throw new SQLException("failed to initialize SQLite database at " + path, e);
+    }
   }
 
   /// Borrows a database connection from the pool.
-  ///
-  /// @return a connection that the caller must close to return it to the pool
-  /// @throws SQLException if a connection cannot be obtained
   public Connection getConnection() throws SQLException {
     return dataSource.getConnection();
   }

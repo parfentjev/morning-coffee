@@ -4,14 +4,13 @@ import ee.fakeplastictrees.morningcoffee.common.ConnectionPool;
 import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /// Provides access to stored feeds and their entries.
 public final class FeedService {
-  private final PostgresFeedRepository repository;
+  private final SqliteFeedRepository repository;
 
   public FeedService(ConnectionPool pool) {
-    this.repository = new PostgresFeedRepository(pool);
+    this.repository = new SqliteFeedRepository(pool);
   }
 
   /// Returns up to `n` entries from enabled feeds, newest entry ID first.
@@ -23,7 +22,7 @@ public final class FeedService {
   ///
   /// @param checkpoint exclusive entry ID after which to resume, or empty to read from the beginning
   /// @throws RepositoryException if the entries cannot be read
-  public List<FeedEntryWithContentDto> getBriefEntries(Optional<UUID> checkpoint)
+  public List<FeedEntryWithContentDto> getBriefEntries(Optional<Long> checkpoint)
       throws RepositoryException {
     return repository.getBriefEntries(checkpoint);
   }

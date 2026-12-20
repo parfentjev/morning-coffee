@@ -10,14 +10,13 @@ import com.rometools.rome.feed.synd.SyndEntryImpl;
 import java.io.Serial;
 import java.time.OffsetDateTime;
 import java.util.Date;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 public class FeedEntryMapperTest {
-  private static final UUID FEED_ID = UUID.randomUUID();
+  private static final long FEED_ID = 1L;
 
   @ParameterizedTest
   @ValueSource(strings = {"http", "https"})

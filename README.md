@@ -24,4 +24,11 @@ I used [thebestmotherfucking.website](https://thebestmotherfucking.website/) and
 
 - Java 27
 - Maven 3
-- PostgreSQL 18
+- SQLite (embedded)
+
+## Database
+
+Set `REPOSITORY_PATH` to the database file. Morning Coffee initializes the schema at startup.
+For the supplied Quadlet, create the directory `~/.local/share/morning-coffee` on a local
+filesystem before starting the service. It is mounted at `/data` and the example environment
+uses `/data/morning-coffee.db`. Add rows to the `feeds` table with a name and URL to start polling.

@@ -4,8 +4,8 @@ import static java.util.Optional.ofNullable;
 
 import ee.fakeplastictrees.morningcoffee.brief.BriefGeneratorFactory;
 import ee.fakeplastictrees.morningcoffee.brief.BriefReaderFactory;
-import ee.fakeplastictrees.morningcoffee.brief.PostgresBriefRepository;
 import ee.fakeplastictrees.morningcoffee.brief.ScheduledBriefExecutor;
+import ee.fakeplastictrees.morningcoffee.brief.SqliteBriefRepository;
 import ee.fakeplastictrees.morningcoffee.common.Config;
 import ee.fakeplastictrees.morningcoffee.common.ConnectionPool;
 import ee.fakeplastictrees.morningcoffee.feed.FeedService;
@@ -45,11 +45,7 @@ public class App implements Closeable {
   public void start() throws Exception {
     var config = Config.init();
 
-    pool =
-        new ConnectionPool(
-            config.repository().postgresUrl(),
-            config.repository().postgresUser(),
-            config.repository().postgresPassword());
+    pool = new ConnectionPool(config.repository().path());
 
     var feedService = new FeedService(pool);
     if (config.reader().enabled()) {
@@ -57,7 +53,7 @@ public class App implements Closeable {
       reader.start();
     }
 
-    var briefRepository = new PostgresBriefRepository(pool);
+    var briefRepository = new SqliteBriefRepository(pool);
     var briefReader = BriefReaderFactory.get(briefRepository);
     var briefSchedule = config.brief().schedule();
     if (briefSchedule.enabled()) {

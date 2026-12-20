@@ -59,32 +59,15 @@ public final class Config {
     return brief;
   }
 
-  /// Configures PostgreSQL access.
+  /// Configures the SQLite database file.
   public static final class Repository {
-    private final String postgresUrl;
-    private final String postgresUser;
-    private final String postgresPassword;
+    private final String path = new EnvironmentReader("REPOSITORY").required("PATH");
 
-    private Repository() {
-      var env = new EnvironmentReader("REPOSITORY_POSTGRES");
-      this.postgresUrl = env.required("URL");
-      this.postgresUser = env.required("USER");
-      this.postgresPassword = env.required("PASSWORD");
-    }
+    private Repository() {}
 
-    /// {@return the JDBC URL for the feed and brief database}
-    public String postgresUrl() {
-      return postgresUrl;
-    }
-
-    /// {@return the database user used to open connections}
-    public String postgresUser() {
-      return postgresUser;
-    }
-
-    /// {@return the password used to authenticate the database user}
-    public String postgresPassword() {
-      return postgresPassword;
+    /// {@return the path to the feed and brief database}
+    public String path() {
+      return path;
     }
   }
 

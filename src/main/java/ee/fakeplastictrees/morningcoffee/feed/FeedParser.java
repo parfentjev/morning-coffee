@@ -9,14 +9,13 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 class FeedParser {
   private static final Logger logger = LogManager.getLogger();
 
-  public List<FeedEntry> parseResponse(UUID feedId, byte[] response) throws FeedParserException {
+  public List<FeedEntry> parseResponse(long feedId, byte[] response) throws FeedParserException {
     try (var reader = new BufferedReader(new XmlReader(new ByteArrayInputStream(response)))) {
       var feed = new SyndFeedInput().build(reader);
       if (feed.getEntries() == null || feed.getEntries().isEmpty()) {
@@ -36,7 +35,7 @@ class FeedParser {
     }
   }
 
-  private List<FeedEntry> mapEntries(UUID feedId, List<SyndEntry> entries) {
+  private List<FeedEntry> mapEntries(long feedId, List<SyndEntry> entries) {
     var output = new ArrayList<FeedEntry>();
     for (var syndEntry : entries) {
       try {

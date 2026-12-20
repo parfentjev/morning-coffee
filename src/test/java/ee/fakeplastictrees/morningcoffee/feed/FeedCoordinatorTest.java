@@ -7,7 +7,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.Delayed;
 import java.util.concurrent.FutureTask;
@@ -157,7 +156,7 @@ class FeedCoordinatorTest {
       var uri = URI.create("https://" + host + "/" + feeds.size());
       feeds.add(
           new FeedCoordinator.ProcessableFeed(
-              new Feed(UUID.randomUUID(), uri.toString(), Duration.ofSeconds(1)), uri, host));
+              new Feed(feeds.size() + 1L, uri.toString(), Duration.ofSeconds(1)), uri, host));
     }
 
     void poll() {

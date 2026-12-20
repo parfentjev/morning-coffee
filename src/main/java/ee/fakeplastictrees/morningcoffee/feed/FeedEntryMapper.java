@@ -5,7 +5,6 @@ import com.rometools.rome.feed.synd.SyndEntry;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Date;
-import java.util.UUID;
 
 class FeedEntryMapper {
   /// Converts a parsed feed item into a feed entry for storage.
@@ -15,7 +14,7 @@ class FeedEntryMapper {
   /// @return the mapped entry, including its content when available
   /// @throws IllegalArgumentException if the link is missing or lacks an HTTP or HTTPS prefix
   @SuppressWarnings("HttpUrlsUsage")
-  public static FeedEntry syndEntryToFeedEntry(UUID feedId, SyndEntry input)
+  public static FeedEntry syndEntryToFeedEntry(long feedId, SyndEntry input)
       throws IllegalArgumentException {
     // The UI layer (webserver package) is supposed to validate stored data before rendering it,
     // but filtering out blatantly invalid feed entries here does no harm because there is no need
