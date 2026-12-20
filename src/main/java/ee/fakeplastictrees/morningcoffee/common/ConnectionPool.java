@@ -28,7 +28,7 @@ public class ConnectionPool implements Closeable {
     config.setMinimumIdle(1);
     config.setMaximumPoolSize(4);
     dataSource = new HikariDataSource(config);
-    try (var connection = getConnection();
+    try (var connection = dataSource.getConnection();
         var statement = connection.createStatement()) {
       try (var mode = statement.executeQuery("pragma journal_mode = wal")) {
         if (!mode.next() || !"wal".equalsIgnoreCase(mode.getString(1))) {
