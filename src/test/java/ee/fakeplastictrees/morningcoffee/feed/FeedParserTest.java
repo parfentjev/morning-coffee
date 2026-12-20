@@ -3,7 +3,6 @@ package ee.fakeplastictrees.morningcoffee.feed;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class FeedParserTest {
@@ -83,7 +82,7 @@ class FeedParserTest {
                 .formatted(fields);
 
     var entries =
-        new FeedParser().parseResponse(UUID.randomUUID(), xml.getBytes(StandardCharsets.UTF_8));
+        new FeedParser().parseResponse(1L, xml.getBytes(StandardCharsets.UTF_8));
     assertThat(entries).hasSize(1);
 
     return entries.getFirst();

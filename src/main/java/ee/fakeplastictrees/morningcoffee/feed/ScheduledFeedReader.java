@@ -11,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -126,7 +125,7 @@ public final class ScheduledFeedReader implements Closeable {
       return Optional.empty();
     }
 
-    var snapshot = new LinkedHashMap<UUID, FeedCoordinator.ProcessableFeed>();
+    var snapshot = new LinkedHashMap<Long, FeedCoordinator.ProcessableFeed>();
     for (var feed : feeds) {
       try {
         snapshot.put(feed.id(), new FeedCoordinator.ProcessableFeed(feed));

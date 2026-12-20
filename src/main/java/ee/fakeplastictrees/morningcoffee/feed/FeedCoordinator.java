@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -45,8 +44,8 @@ final class FeedCoordinator {
   private ScheduledFuture<?> pollingTask;
   private final DeadlineWakeup wakeup = new DeadlineWakeup();
   private final Map<String, HostState> hosts = new HashMap<>();
-  private final LinkedHashMap<UUID, ProcessableFeed> pendingFeeds = new LinkedHashMap<>();
-  private final Map<UUID, Admission> activeTasks = new HashMap<>();
+  private final LinkedHashMap<Long, ProcessableFeed> pendingFeeds = new LinkedHashMap<>();
+  private final Map<Long, Admission> activeTasks = new HashMap<>();
   private final long pollIntervalSeconds;
   private final long delayNanos;
   private final int capacity;
@@ -144,7 +143,7 @@ final class FeedCoordinator {
     }
 
     if (result.isPresent()) {
-      var snapshot = new LinkedHashMap<UUID, ProcessableFeed>();
+      var snapshot = new LinkedHashMap<Long, ProcessableFeed>();
       result.get().forEach(feed -> snapshot.put(feed.entity().id(), feed));
       pendingFeeds.keySet().retainAll(snapshot.keySet());
       snapshot.forEach(

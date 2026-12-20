@@ -5,22 +5,22 @@ import ee.fakeplastictrees.morningcoffee.common.ConnectionPool;
 import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import java.sql.SQLException;
 import java.time.Duration;
-import java.time.OffsetDateTime;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
-/// Provides PostgreSQL persistence for feeds and feed entries.
+/// Provides SQLite persistence for feeds and feed entries.
 ///
 /// Each operation opens and closes its own database connection and JDBC resources.
-final class PostgresFeedRepository {
+final class SqliteFeedRepository {
   private final ConnectionPool connectionPool;
 
   /// Creates a feed repository backed by the supplied connection pool.
   ///
   /// @param connectionPool pool used for feed reads and writes
-  PostgresFeedRepository(ConnectionPool connectionPool) {
+  SqliteFeedRepository(ConnectionPool connectionPool) {
     this.connectionPool = connectionPool;
   }
 
@@ -38,7 +38,7 @@ final class PostgresFeedRepository {
         var statement = connection.prepareStatement(sql);
         var result = statement.executeQuery()) {
       while (result.next()) {
-        var id = UUID.fromString(result.getString("id"));
+        var id = result.getLong("id");
         var url = result.getString("url");
         var timeout = Duration.ofSeconds(result.getInt("request_timeout_seconds"));
 
@@ -67,8 +67,8 @@ final class PostgresFeedRepository {
 
     var contentSql =
         """
-        insert into public.entry_contents(entry_id, body, body_content_type)
-        select id, ?, ? from public.entries where external_id = ? and feed_id = ?
+        insert into entry_contents(entry_id, body, body_content_type)
+        select id, ?, ? from entries where external_id = ? and feed_id = ?
         on conflict(entry_id) do nothing
         """;
 
@@ -79,8 +79,8 @@ final class PostgresFeedRepository {
         connection.setAutoCommit(false);
         for (var entry : entries) {
           statement.setString(1, entry.externalId());
-          statement.setObject(2, entry.publishedAt());
-          statement.setObject(3, entry.feedId());
+          statement.setLong(2, entry.publishedAt().toInstant().toEpochMilli());
+          statement.setLong(3, entry.feedId());
           statement.setString(4, entry.title());
           statement.setString(5, entry.link());
           statement.addBatch();
@@ -92,7 +92,7 @@ final class PostgresFeedRepository {
             contentStatement.setString(1, entry.body());
             contentStatement.setString(2, entry.bodyContentType());
             contentStatement.setString(3, entry.externalId());
-            contentStatement.setObject(4, entry.feedId());
+            contentStatement.setLong(4, entry.feedId());
             contentStatement.addBatch();
           }
         }
@@ -135,11 +135,12 @@ final class PostgresFeedRepository {
       statement.setInt(1, n);
       try (var result = statement.executeQuery()) {
         while (result.next()) {
-          var id = result.getObject("entry_id", UUID.class);
+          var id = result.getLong("entry_id");
           var feedName = result.getString("feed_name");
           var title = result.getString("entry_title");
           var link = result.getString("entry_link");
-          var publishedAt = result.getObject("entry_published_at", OffsetDateTime.class);
+          var publishedAt =
+              Instant.ofEpochMilli(result.getLong("entry_published_at")).atOffset(ZoneOffset.UTC);
 
           var entry = new FeedEntryDto(id, feedName, title, link, publishedAt);
           entries.add(entry);
@@ -158,8 +159,8 @@ final class PostgresFeedRepository {
   ///   entries
   @SuppressFBWarnings(
       value = "VA_FORMAT_STRING_USES_NEWLINE",
-      justification = "PostgreSQL treats line breaks in this query as whitespace on all platforms.")
-  List<FeedEntryWithContentDto> getBriefEntries(Optional<UUID> checkpoint)
+      justification = "SQLite treats line breaks in this query as whitespace on all platforms.")
+  List<FeedEntryWithContentDto> getBriefEntries(Optional<Long> checkpoint)
       throws RepositoryException {
     var entries = new ArrayList<FeedEntryWithContentDto>();
     var afterCheckpoint = checkpoint.isPresent() ? "and e.id > ?" : "";
@@ -179,18 +180,18 @@ final class PostgresFeedRepository {
     try (var connection = connectionPool.getConnection();
         var statement = connection.prepareStatement(sql)) {
       if (checkpoint.isPresent()) {
-        statement.setObject(1, checkpoint.orElseThrow());
+        statement.setLong(1, checkpoint.orElseThrow());
       }
 
       try (var result = statement.executeQuery()) {
         while (result.next()) {
           entries.add(
               new FeedEntryWithContentDto(
-                  result.getObject("id", UUID.class),
+                  result.getLong("id"),
                   result.getString("feed_name"),
                   result.getString("title"),
                   result.getString("link"),
-                  result.getObject("published_at", OffsetDateTime.class),
+                  Instant.ofEpochMilli(result.getLong("published_at")).atOffset(ZoneOffset.UTC),
                   result.getString("body"),
                   result.getString("body_content_type")));
         }

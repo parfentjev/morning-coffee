@@ -3,18 +3,18 @@ package ee.fakeplastictrees.morningcoffee.brief;
 import ee.fakeplastictrees.morningcoffee.common.ConnectionPool;
 import ee.fakeplastictrees.morningcoffee.common.RepositoryException;
 import java.sql.SQLException;
-import java.time.OffsetDateTime;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
-public class PostgresBriefRepository implements BriefRepository {
+public class SqliteBriefRepository implements BriefRepository {
   private final ConnectionPool pool;
 
-  /// Creates a repository for briefs stored in PostgreSQL.
+  /// Creates a repository for briefs stored in SQLite.
   ///
   /// @param pool connection pool used for reads and writes
-  public PostgresBriefRepository(ConnectionPool pool) {
+  public SqliteBriefRepository(ConnectionPool pool) {
     this.pool = pool;
   }
 
@@ -27,9 +27,9 @@ public class PostgresBriefRepository implements BriefRepository {
 
     try (var conn = pool.getConnection();
         var statement = conn.prepareStatement(sql)) {
-      statement.setObject(1, brief.publishedAt());
+      statement.setLong(1, brief.publishedAt().toInstant().toEpochMilli());
       statement.setString(2, brief.body());
-      statement.setObject(3, brief.lastEntryfId());
+      statement.setLong(3, brief.lastEntryId());
       statement.execute();
     } catch (SQLException e) {
       throw new RepositoryException("failed to save a brief", e);
@@ -59,9 +59,10 @@ public class PostgresBriefRepository implements BriefRepository {
 
       try (var result = statement.executeQuery()) {
         while (result.next()) {
-          var publishedAt = result.getObject("published_at", OffsetDateTime.class);
+          var publishedAt =
+              Instant.ofEpochMilli(result.getLong("published_at")).atOffset(ZoneOffset.UTC);
           var body = result.getString("body");
-          var lastEntryId = result.getObject("last_entry_id", UUID.class);
+          var lastEntryId = result.getLong("last_entry_id");
 
           var brief = new Brief(publishedAt, body, lastEntryId);
           briefs.add(brief);

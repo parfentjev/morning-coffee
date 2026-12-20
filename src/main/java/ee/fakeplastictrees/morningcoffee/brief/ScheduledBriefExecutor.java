@@ -98,7 +98,7 @@ public class ScheduledBriefExecutor implements Closeable {
         () -> {
           try {
             var checkpoint =
-                briefReader.latest(1).stream().findFirst().map(BriefDto::lastEntryfId);
+                briefReader.latest(1).stream().findFirst().map(BriefDto::lastEntryId);
             var entries = feedService.getBriefEntries(checkpoint);
             if (entries.size() >= MIN_ENTRIES) {
               var count = Math.min(entries.size(), maxBatchEntries.orElse(entries.size()));
