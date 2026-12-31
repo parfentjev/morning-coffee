@@ -62,6 +62,14 @@ a:visited {
         list-style: none;
     }
 
+    .list-entry .list-entry-text {
+        white-space: wrap;
+        margin: .5rem;
+        border: 2px var(--color-anchor) solid;
+        border-radius: 5px;
+        padding: .5rem;
+    }
+
     .list-entry .list-entry-date {
         display: none;
     }
