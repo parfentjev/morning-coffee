@@ -15,7 +15,8 @@ function handleKeyDownEvents() {
         nextEntry = currentEntry === undefined ? 0 : currentEntry + 1;
         break;
       case "up":
-        nextEntry = currentEntry === undefined ? entries.length - 1 : currentEntry - 1;
+        nextEntry =
+          currentEntry === undefined ? entries.length - 1 : currentEntry - 1;
         break;
       default:
         console.error(`unknown direction: ${direction}`);
